@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>爱的旅途 - Chapter 2</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #333; font-family: "Microsoft YaHei", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+        canvas { display: block; width: 100%; height: 100%; }
+
+        /* UI - 默认隐藏 (display: none)，等游戏开始再显示 */
+        #game-ui { 
+            display: none; 
+            position: absolute; top: 10px; left: 10px; z-index: 10; 
+            font-weight: bold; color: white; text-shadow: 1px 1px 2px black; width: 90%; 
+        }
+        .bar-row { display: flex; align-items: center; margin-bottom: 5px; }
+        .bar-label { width: 60px; font-size: 14px; }
+        .bar-container { flex-grow: 1; height: 12px; background: rgba(0,0,0,0.5); border: 2px solid white; border-radius: 10px; overflow: hidden; position: relative; }
+        .bar-fill { height: 100%; width: 100%; transition: width 0.2s; }
+        #hp-fill { background: #ff4757; }
+        #energy-fill { background: #eccc68; } 
+
+        /* 字幕 */
+        #subtitle {
+            position: absolute; bottom: 35%; width: 100%; padding: 0 20px; box-sizing: border-box; text-align: center;
+            color: white; font-size: 18px; line-height: 1.4; text-shadow: 0 2px 4px rgba(0,0,0,0.9);
+            pointer-events: none; z-index: 20; transition: opacity 0.5s; opacity: 0;
+        }
+
+        /* 转场 & 结局 */
+        #transition-layer {
+            display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; z-index: 50; opacity: 0; transition: opacity 2s;
+            flex-direction: column; justify-content: center; align-items: center;
+            background-size: cover; background-position: center;
+        }
+
+        /* 选择按钮 */
+        #choice-container { margin-top: 200px; position: relative; width: 300px; height: 100px; display: none; }
+        .choice-btn {
+            position: absolute; padding: 10px 30px; border-radius: 20px; border: none; font-size: 18px; cursor: pointer; color: white; font-weight: bold; transition: all 0.2s;
+        }
+        #btn-yes { background: #ff4757; left: 30px; bottom: 20px; box-shadow: 0 4px 10px rgba(255, 71, 87, 0.4); }
+        #btn-no { background: #747d8c; right: 30px; bottom: 20px; }
+
+        /* 信件 */
+        #letter-layer {
+            display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); z-index: 150; display: flex; justify-content: center; align-items: center;
+        }
+        #letter-paper {
+            width: 85%; max-width: 500px; min-height: 60%; background: #fffdf0;
+            padding: 30px; box-sizing: border-box; border-radius: 5px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5); font-family: sans-serif;
+            color: #333; line-height: 1.6; font-size: 16px; position: relative;
+            transform: scale(0.1); transition: transform 0.5s; overflow-y: auto;
+        }
+
+        /* 相册 */
+        #album-layer {
+            display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 200; display: flex; justify-content: center; align-items: center;
+            flex-direction: column;
+        }
+        .polaroid {
+            position: relative; width: 80%; max-width: 320px; background: white; padding: 10px 10px 50px 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5); transform: rotate(-2deg);
+            text-align: center; cursor: pointer; transition: transform 0.3s;
+        }
+        .photo-area {
+            width: 100%; height: 0; padding-bottom: 80%; /* 保持比例 */
+            background: #eee; margin-bottom: 10px;
+            background-size: cover; background-position: center; border: 1px solid #ddd;
+        }
+        .photo-text { color: #333; font-size: 14px; line-height: 1.4; white-space: pre-wrap; margin-top:10px;}
+        .photo-date { position: absolute; bottom: 8px; right: 10px; font-size: 12px; color: #888; }
+
+        /* 对话框 */
+        #dialog-box {
+            display: none; position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            width: 90%; max-width: 600px; background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px; border: 3px solid #ff9a9e; padding: 15px 15px 15px 100px; /* 左侧留出头像位置 */
+            box-sizing: border-box;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3); z-index: 100;
+        }
+        /* 头像样式 */
+        #char-avatar {
+            position: absolute; left: -10px; bottom: 10px;
+            width: 100px; height: 100px; 
+            background-color: #eee; border-radius: 10px;
+            background-size: cover; background-position: center;
+            border: 4px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            display: none; 
+        }
+
+        #char-name { font-weight: bold; color: #d6336c; font-size: 18px; margin-bottom: 5px; }
+        #dialog-text { font-size: 16px; line-height: 1.5; color: #333; }
+        
+        #game-over {
+            display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: white; text-align: center; z-index: 200; background: rgba(0,0,0,0.8); padding: 20px; border-radius: 10px; width: 80%;
+        }
+        #final-title {
+            display: none; color: white; text-align: center; font-size: 24px; font-weight: bold; line-height: 1.5;
+            text-shadow: 0 2px 10px rgba(255, 71, 87, 0.6);
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="game-ui">
+        <div class="bar-row">
+            <div class="bar-label">生命值</div>
+            <div class="bar-container"><div class="bar-fill" id="hp-fill"></div></div>
+        </div>
+        <div class="bar-row">
+            <div class="bar-label" id="energy-label">能量⚡</div>
+            <div class="bar-container"><div class="bar-fill" id="energy-fill"></div></div>
+        </div>
+    </div>
+
+    <div id="subtitle"></div>
+
+    <div id="transition-layer">
+        <div id="choice-container">
+            <button class="choice-btn" id="btn-yes" onclick="chooseYes()">愿意</button>
+            <button class="choice-btn" id="btn-no" onmouseover="runAway()" onclick="runAway()">不愿意</button>
+        </div>
+    </div>
+
+    <div id="letter-layer" style="display:none;" onclick="closeLetter()">
+        <div id="letter-paper" onclick="event.stopPropagation();">
+            <p>亲爱的诺子：</p>
+            <p>这一路走来，我们像游戏里一样，躲过了无数障碍，也收集了无数的小确幸。</p>
+            <p>我想带你看遍世间美景，但其实，你才是我眼里最美的风景。</p>
+            <p>接下来的回忆，是我们爱的见证...</p>
+            <p style="text-align: right; margin-top: 30px; color:#ff4757; font-weight:bold;" onclick="closeLetter()">[点击此处继续]</p>
+        </div>
+    </div>
+
+    <div id="album-layer" style="display:none;" onclick="nextPhoto()">
+        <div class="polaroid" id="polaroid-card">
+            <div class="photo-area" id="p-img"></div>
+            <div class="photo-text" id="p-text"></div>
+            <div class="photo-date" id="p-date"></div>
+        </div>
+        <div id="final-title">
+            阿铭，情人节快乐！<br><span style='font-size:20px'>——爱你的诺子</span>
+        </div>
+    </div>
+
+    <!-- 对话框 -->
+    <div id="dialog-box" onclick="nextDialog()">
+        <div id="char-avatar"></div>
+        <div id="char-name"></div>
+        <div id="dialog-text"></div>
+        <div style="text-align: right; font-size: 12px; color: #999;">点击继续 ▶</div>
+    </div>
+
+    <div id="game-over">
+        <h2>需要更多能量!</h2><p>点击下方按钮重来</p>
+        <button onclick="location.reload()" style="padding:10px 20px; font-size:16px;">重新开始</button>
+    </div>
+
+    <script>
+        // ==========================================
+        // 👇👇👇 本地服务器版配置 👇👇👇
+        // ⚠️ 请确保以下文件名与你文件夹里的文件完全一致！
+        // ==========================================
+        const CONFIG = {
+            // 头像
+            aming_avatar: 'aming.jpg',
+            nuozi_avatar: 'nuozi.jpg',
+            
+            // 游戏素材
+            car_img: 'car.png',    // 确保你有一张 car.png
+            end_bg: 'bg.jpg',      // 结局背景图，确保有一张 bg.jpg
+            
+            // 相册照片 (请修改为你对应的文件名)
+            photos: [
+                { t: "我们一起做的第一棵圣诞树", d: "2022.12.25", img: 'p1.png' },
+                { t: "你画的我", d: "2023.9.25", img: 'p2.jpg' },
+                { t: "我们在我的世界里建的小家", d: "2023.10.6", img: 'p3.png' },
+                { t: "给你写的歌", d: "2024.3.29", img: 'p4.jpg' },
+                { t: "这是我们的不分手合约", d: "2025.4.2", img: 'p5.jpg' },
+                { t: "我们终于见面了！", d: "2026.1.10至1.11", img: 'p6.jpg' }
+            ]
+        };
+        // ==========================================
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let gameState = 'INTRO'; 
+        let lastTime = 0;
+        
+        // 玩家大小
+        const player = { x: 0, y: 0, w: 0, h: 0, hp: 100, energy: 100 };
+        let items = [];
+        let isGameOver = false;
+
+        const SCROLL_SPEED = 400; 
+        const PHASE_1_DURATION = 30; 
+        let phase1Timer = 0;
+        let stopSpawning = false;
+
+        // 图片加载
+        const carImg = new Image();
+        let carLoaded = false;
+        if(CONFIG.car_img) {
+            carImg.src = CONFIG.car_img;
+            carImg.onload = () => { carLoaded = true; };
+        }
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            player.w = canvas.width * 0.12; 
+            player.h = player.w * 1.6;
+            player.x = canvas.width / 2 - player.w / 2;
+            player.y = canvas.height - player.h - 50;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // 剧本 (已修改为新对话)
+        const introScript = [
+            {n:"阿铭", t:"走吧，说好的自驾游！", img: CONFIG.aming_avatar},
+            {n:"诺子", t:"立刻就出发！", img: CONFIG.nuozi_avatar},
+            {n:"诺子", t:"控制汽车左右移动，躲避障碍物并捡起能量，可不能让车没电抛锚！", img: CONFIG.nuozi_avatar}
+        ];
+        
+        const endScript = [
+            {n:"诺子", t:"我们到啦！", img: CONFIG.nuozi_avatar},
+            {n:"阿铭", t:"好漂亮呀！如果我们一起生活在这样美丽的地方就好啦", img: CONFIG.aming_avatar},
+            {n:"诺子", t:"我们一定会的。", img: CONFIG.nuozi_avatar},
+            {n:"诺子", t:"阿铭，情人节快乐！", img: CONFIG.nuozi_avatar},
+            {n:"诺子", t:"你愿不愿意一直一直和我在一起呀？", img: CONFIG.nuozi_avatar}
+        ];
+
+        let scriptIdx = 0;
+
+        function showDialog(list, onFinish) {
+            const box = document.getElementById('dialog-box');
+            if(scriptIdx >= list.length) {
+                box.style.display = 'none';
+                if(onFinish) onFinish();
+                return;
+            }
+            box.style.display = 'block';
+            const item = list[scriptIdx];
+            document.getElementById('char-name').innerText = item.n;
+            document.getElementById('dialog-text').innerText = item.t;
+            
+            // 头像处理
+            const av = document.getElementById('char-avatar');
+            const boxStyle = document.getElementById('dialog-box');
+            if(item.img) {
+                av.style.display = 'block';
+                av.style.backgroundImage = `url(${item.img})`;
+                boxStyle.style.paddingLeft = '100px'; 
+            } else {
+                av.style.display = 'none';
+                boxStyle.style.paddingLeft = '15px';
+            }
+        }
+
+        function nextDialog() {
+            if(gameState === 'INTRO') {
+                scriptIdx++;
+                showDialog(introScript, startGame1);
+            } else if (gameState === 'END_SCENE') {
+                scriptIdx++;
+                showDialog(endScript, showChoice);
+            }
+        }
+
+        // 开始序章
+        showDialog(introScript);
+
+        function startGame1() {
+            gameState = 'GAME1';
+            // 游戏开始时，显示血条 UI
+            document.getElementById('game-ui').style.display = 'block';
+            
+            lastTime = Date.now();
+            requestAnimationFrame(gameLoop);
+            
+            // 触摸控制
+            canvas.addEventListener('touchmove', e => { 
+                e.preventDefault(); 
+                let touchX = e.touches[0].clientX;
+                player.x = touchX - player.w/2; 
+            }, {passive: false});
+        }
+
+        function gameLoop() {
+            if(isGameOver) return;
+            const now = Date.now();
+            const dt = (now - lastTime) / 1000;
+            lastTime = now;
+            update(dt);
+            draw(ctx);
+            if(['GAME1','GAME2','TRANSITION'].includes(gameState)) requestAnimationFrame(gameLoop);
+        }
+
+        function update(dt) {
+            if(player.x < 0) player.x = 0;
+            if(player.x > canvas.width - player.w) player.x = canvas.width - player.w;
+
+            if(gameState === 'GAME1') {
+                phase1Timer += dt;
+                player.energy -= dt * 3.5; 
+                if(player.hp <= 0 || player.energy <= 0) {
+                    isGameOver = true;
+                    document.getElementById('game-over').style.display = 'block';
+                    return;
+                }
+                if(phase1Timer >= PHASE_1_DURATION && !stopSpawning) startMidTalkSeamless();
+                if(!stopSpawning) spawnItems(dt, 'OBSTACLE', 'LIGHTNING');
+            }
+
+            if(gameState === 'GAME2') {
+                if(player.energy >= 100) startTransition();
+                if(!stopSpawning) spawnItems(dt, 'HEARTBREAK', 'HEART');
+            }
+            
+            if(gameState === 'TRANSITION') player.y -= dt * 200; 
+
+            for(let i = items.length - 1; i >= 0; i--) {
+                let item = items[i];
+                item.y += SCROLL_SPEED * dt;
+                
+                if(rectIntersect(player.x + player.w*0.1, player.y + player.h*0.1, player.w*0.8, player.h*0.8, item.x, item.y, item.w, item.h)) {
+                    handleCollision(item);
+                    items.splice(i, 1);
+                    continue;
+                }
+                if(item.y > canvas.height) items.splice(i, 1);
+            }
+            updateUI();
+        }
+
+        function spawnItems(dt, badType, goodType) {
+            if(Math.random() < dt * 1.8) { 
+                const isGood = Math.random() > 0.6; 
+                let item = { y: -200, type: isGood ? goodType : badType };
+
+                if (badType === 'OBSTACLE' && !isGood) {
+                    // 障碍物 (方块)
+                    item.w = canvas.width * (0.15 + Math.random() * 0.1); 
+                    item.h = item.w * (0.8 + Math.random() * 0.5);
+                    item.x = Math.random() * (canvas.width - item.w);
+                    const c = 50 + Math.random() * 30;
+                    item.color = `rgb(${c}, ${c}, ${c+10})`; 
+                } else {
+                    // 能量/爱心 (文字)
+                    item.w = canvas.width * 0.1; 
+                    item.h = item.w;
+                    item.x = 20 + Math.random() * (canvas.width - item.w - 40);
+                    item.txt = isGood ? (goodType==='LIGHTNING'?'⚡':'❤️') : '💔';
+                }
+                if(items.length > 0) {
+                    let last = items[items.length-1];
+                    if(Math.abs(last.y - item.y) < 150) return; 
+                }
+                items.push(item);
+            }
+        }
+
+        function handleCollision(item) {
+            if(item.type === 'OBSTACLE') {
+                player.hp -= 20;
+                shakeScreen();
+            } else if (item.type === 'LIGHTNING') {
+                player.energy = Math.min(100, player.energy + 20);
+            } else if (item.type === 'HEARTBREAK') {
+                player.energy = Math.max(0, player.energy - 10);
+                shakeScreen();
+            } else if (item.type === 'HEART') {
+                player.energy = Math.min(100, player.energy + 10);
+            }
+        }
+
+        function draw(ctx) {
+            ctx.fillStyle = '#333'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            for(let item of items) {
+                if (item.type === 'OBSTACLE') {
+                    ctx.fillStyle = item.color;
+                    ctx.fillRect(item.x, item.y, item.w, item.h);
+                    ctx.fillStyle = '#222';
+                    ctx.fillRect(item.x + 5, item.y + 5, item.w - 10, item.h - 10);
+                } else {
+                    ctx.font = `${parseInt(item.w)}px Arial`;
+                    ctx.textAlign = "center";
+                    ctx.fillStyle = "#fff"; 
+                    ctx.fillText(item.txt, item.x + item.w/2, item.y + item.h);
+                }
+            }
+
+            if(gameState === 'GAME2' || gameState === 'TRANSITION') {
+                ctx.font = `${parseInt(player.w)}px Arial`;
+                ctx.textAlign = "center";
+                ctx.fillText("👩‍❤️‍👨", player.x + player.w/2, player.y + player.h/1.5);
+            } else {
+                if(carLoaded) {
+                    ctx.drawImage(carImg, player.x, player.y, player.w, player.h);
+                } else {
+                    ctx.fillStyle = '#3498db'; 
+                    ctx.fillRect(player.x, player.y, player.w, player.h);
+                }
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('hp-fill').style.width = player.hp + '%';
+            document.getElementById('energy-fill').style.width = player.energy + '%';
+        }
+
+        function shakeScreen() {
+            canvas.style.transform = `translate(${Math.random()*10-5}px, ${Math.random()*10-5}px)`;
+            setTimeout(()=>canvas.style.transform='none', 200);
+        }
+
+        function rectIntersect(x1, y1, w1, h1, x2, y2, w2, h2) {
+            return x2 < x1 + w1 && x2 + w2 > x1 && y2 < y1 + h1 && y2 + h2 > y1;
+        }
+
+        function startMidTalkSeamless() {
+            stopSpawning = true; 
+            const sub = document.getElementById('subtitle');
+            sub.innerText = "诺子：阿铭，你有没有觉得这个开车的过程，就像是我们两个坚毅地排除生活中的种种困难一直走下去？";
+            sub.style.opacity = 1;
+            setTimeout(()=>{
+                sub.innerText = "诺子：我觉得很像，你看";
+                setTimeout(()=>{
+                    sub.style.opacity = 0;
+                    gameState = 'GAME2';
+                    stopSpawning = false; 
+                    player.energy = 0; 
+                    document.getElementById('energy-label').innerHTML = "爱心❤️";
+                    document.getElementById('energy-fill').style.background = "#ff6b81";
+                }, 3000); 
+            }, 6000); 
+        }
+
+        function startTransition() {
+            gameState = 'TRANSITION';
+            const layer = document.getElementById('transition-layer');
+            layer.style.display = 'flex';
+            setTimeout(() => { layer.style.opacity = 1; }, 100);
+            setTimeout(() => {
+                if(CONFIG.end_bg) layer.style.backgroundImage = `url(${CONFIG.end_bg})`;
+                else layer.style.background = "linear-gradient(#a18cd1, #fbc2eb)"; 
+                
+                gameState = 'END_SCENE';
+                scriptIdx = 0;
+                showDialog(endScript, showChoice);
+            }, 3000);
+        }
+
+        function showChoice() {
+            document.getElementById('choice-container').style.display = 'block';
+        }
+
+        function runAway() {
+            const btn = document.getElementById('btn-no');
+            const maxX = window.innerWidth - 100;
+            const maxY = window.innerHeight - 100;
+            const x = Math.random() * (maxX - 50); 
+            const y = Math.random() * (maxY - 300); 
+            
+            btn.style.position = 'fixed';
+            btn.style.left = x + 'px';
+            btn.style.top = y + 'px';
+            btn.style.bottom = 'auto';
+            btn.style.right = 'auto';
+        }
+
+        function chooseYes() {
+            document.getElementById('choice-container').style.display = 'none';
+            const letter = document.getElementById('letter-layer');
+            letter.style.display = 'flex';
+            setTimeout(() => { document.getElementById('letter-paper').style.transform = "scale(1)"; }, 50);
+        }
+
+        function closeLetter() {
+            document.getElementById('letter-layer').style.display = 'none';
+            startAlbum();
+        }
+
+        function startAlbum() {
+            gameState = 'ALBUM';
+            const album = document.getElementById('album-layer');
+            album.style.display = 'flex';
+            
+            // 绑定相册点击事件
+            album.onclick = nextPhoto;
+            
+            loadPhoto(0);
+        }
+
+        let photoIdx = 0;
+        function loadPhoto(index) {
+            if(index >= CONFIG.photos.length) {
+                document.getElementById('polaroid-card').style.display = 'none';
+                document.getElementById('final-title').style.display = 'block';
+                return;
+            }
+            const data = CONFIG.photos[index];
+            document.getElementById('p-text').innerText = data.t;
+            document.getElementById('p-date').innerText = data.d;
+            
+            const imgDiv = document.getElementById('p-img');
+            if(data.img) {
+                imgDiv.style.backgroundImage = `url(${data.img})`;
+            }
+        }
+
+        function nextPhoto() {
+            if(gameState !== 'ALBUM') return;
+            if(photoIdx >= CONFIG.photos.length) return; 
+            
+            const card = document.getElementById('polaroid-card');
+            card.style.transform = "translateX(-150%) rotate(-20deg)"; 
+            
+            setTimeout(()=>{
+                photoIdx++;
+                loadPhoto(photoIdx);
+                card.style.transition = 'none';
+                card.style.transform = "translateX(150%) rotate(20deg)";
+                setTimeout(()=>{
+                    card.style.transition = 'transform 0.3s';
+                    card.style.transform = "translateX(0) rotate(-2deg)";
+                }, 50);
+            }, 300);
+        }
+    </script>
+</body>
+</html>
